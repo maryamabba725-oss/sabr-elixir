@@ -129,7 +129,7 @@ footer{background:#24391f;color:#e9eee2;padding:36px max(5vw,18px);display:flex;
 <div class="cart-backdrop" id="cartBackdrop"></div>
 <div aria-labelledby="cartTitle" aria-modal="true" class="cart-drawer" role="dialog">
 <div class="cart-heading"><div><div class="eyebrow">Your selection</div><h2 id="cartTitle">Shopping Bag</h2></div><button aria-label="Close cart" class="cart-close" id="closeCart" type="button">×</button></div>
-<div class="cart-items" id="cartItems"><div class="empty-cart">Your bag is waiting for something lovely. Add a product to get started.</div></div>
+
 <div class="cart-summary">
 <h3 style="font-family:Georgia,serif;color:var(--forest);font-size:21px;margin:0 0 12px">Delivery details</h3>
 <p style="margin:0 0 12px">Please enter your details so we can arrange your delivery.</p>
@@ -144,8 +144,11 @@ footer{background:#24391f;color:#e9eee2;padding:36px max(5vw,18px);display:flex;
 <label style="font-size:13px;font-weight:700;color:var(--forest)">Phone number
 <input id="deliveryPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 08012345678" style="display:block;width:100%;box-sizing:border-box;padding:12px;margin-top:5px;border:1px solid #c8d1bf;border-radius:9px;background:#fffdf7;color:#263b28"/></label>
 </div>
-<div class="summary-line"><span>Subtotal</span><strong id="cartSubtotal">₦0</strong></div>
+<h3 style="font-family:Georgia,serif;color:var(--forest);font-size:21px;margin:6px 0 10px">Your bag items</h3>
+<div class="cart-items" id="cartItems"><div class="empty-cart">Your bag is waiting for something lovely. Add a product to get started.</div></div>
+<div class="summary-line"><span>Items subtotal</span><strong id="cartSubtotal">₦0</strong></div>
 <div class="summary-line"><span>Estimated delivery fee</span><strong id="deliveryFee">Select state</strong></div>
+<div class="summary-line total-line"><span>Estimated order total</span><strong id="orderTotal">Select state</strong></div>
 <p id="cartNote">Kano: ₦1,500. Outside Kano: ₦1,000 to the Kano transport park (₦500 discount); waybill fee is confirmed by logistics. Orders above ₦20,000 qualify for free delivery under the delivery policy.</p>
 <button class="btn checkout-btn" disabled="" id="checkoutBtn" type="button">Proceed to WhatsApp Checkout ↗</button></div>
 </div>
@@ -182,11 +185,17 @@ function getDeliveryEstimate(total){
   : {label:money(1000)+' (₦500 off)',message:'Estimated delivery to the designated transport park in Kano: ₦1,000 (₦500 discount). Waybill fee to your location will be confirmed by logistics.'};
 }
 function renderCart(){const host=document.getElementById('cartItems');const items=[...cart.values()];const count=items.reduce((n,x)=>n+x.qty,0);document.getElementById('cartCount').textContent=count;document.getElementById('checkoutBtn').disabled=!count;
- if(!items.length){host.innerHTML='<div class="empty-cart">Your bag is waiting for something lovely. Add a product to get started.</div>';document.getElementById('cartSubtotal').textContent='₦0';const estimate=getDeliveryEstimate(0);document.getElementById('deliveryFee').textContent=estimate.label;document.getElementById('cartNote').textContent=estimate.message;return}
+ if(!items.length){host.innerHTML='<div class="empty-cart">Your bag is waiting for something lovely. Add a product to get started.</div>';document.getElementById('cartSubtotal').textContent='₦0';const estimate=getDeliveryEstimate(0);document.getElementById('deliveryFee').textContent=estimate.label;document.getElementById('orderTotal').textContent=estimate.label==='Select state'?'Select state':estimate.label==='FREE'?'₦0':estimate.label.startsWith('₦1,000')?'₦1,000':'₦1,500';document.getElementById('cartNote').textContent=estimate.message;return}
  host.innerHTML=items.map((x,i)=>`<div class="cart-item"><div><h3>${x.name}</h3><div class="item-price">${x.price?money(x.price)+' each':'Price to be confirmed on WhatsApp'}</div><button class="remove-item" type="button" data-remove="${i}">Remove</button></div><div class="quantity-controls"><button type="button" aria-label="Decrease ${x.name}" data-delta="-1" data-name="${x.name}">−</button><span>${x.qty}</span><button type="button" aria-label="Increase ${x.name}" data-delta="1" data-name="${x.name}">+</button></div></div>`).join('');
  host.querySelectorAll('[data-delta]').forEach(b=>b.addEventListener('click',()=>changeQty(b.dataset.name,Number(b.dataset.delta))));host.querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{cart.delete(items[Number(b.dataset.remove)].name);renderCart()}));
  const total=items.reduce((n,x)=>n+x.price*x.qty,0);document.getElementById('cartSubtotal').textContent=money(total)+(items.some(x=>!x.price)?' + unpriced items':'');
- const estimate=getDeliveryEstimate(total);document.getElementById('deliveryFee').textContent=estimate.label;document.getElementById('cartNote').textContent=estimate.message+(items.some(x=>!x.price)?' Final free-delivery eligibility will be confirmed once all item prices are known.':'');
+ const estimate=getDeliveryEstimate(total);document.getElementById('deliveryFee').textContent=estimate.label;
+ let fee=null;
+ if(estimate.label==='FREE')fee=0;
+ else if(estimate.label.startsWith('₦1,500'))fee=1500;
+ else if(estimate.label.startsWith('₦1,000'))fee=1000;
+ document.getElementById('orderTotal').textContent=fee===null?'Select state / confirm fee':money(total+fee)+(items.some(x=>!x.price)?' + unpriced items':'');
+ document.getElementById('cartNote').textContent=estimate.message+(items.some(x=>!x.price)?' Final free-delivery eligibility will be confirmed once all item prices are known.':'')+(estimate.label.startsWith('₦1,000')?' Estimated total excludes the waybill fee, which logistics will confirm.':'');
 }
 document.getElementById('deliveryState').addEventListener('change',renderCart);
 document.getElementById('checkoutBtn').addEventListener('click',()=>{const items=[...cart.values()];if(!items.length)return;const state=document.getElementById('deliveryState').value;const address=document.getElementById('deliveryAddress').value.trim();const phone=document.getElementById('deliveryPhone').value.trim();const lines=items.map(x=>`${x.name} — Qty: ${x.qty} — ${x.price?money(x.price*x.qty):'Please confirm price'}`);const total=items.reduce((n,x)=>n+x.price*x.qty,0);const pending=items.some(x=>!x.price);const country=document.getElementById('deliveryCountry').value;const estimate=getDeliveryEstimate(total);const msg=`Hello SABR ELIXIR! I'd like to place this order:
@@ -195,6 +204,7 @@ ${lines.join('\n')}
 
 Subtotal: ${money(total)}${pending?' (plus items whose prices need confirmation)':''}
 Estimated delivery fee: ${estimate.label}
+Estimated order total: ${estimate.label==='FREE'?money(total):estimate.label.startsWith('₦1,500')?money(total+1500):estimate.label.startsWith('₦1,000')?money(total+1000)+' (waybill fee not included)':'To be confirmed after state selection'}
 Delivery note: ${estimate.message}
 
 DELIVERY DETAILS
